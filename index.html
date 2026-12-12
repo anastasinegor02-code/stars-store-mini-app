@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a09">
+  <title>Stars Store — Telegram Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0a09;
+      --card: #171512;
+      --border: rgba(255, 215, 110, .14);
+      --gold: #f5b727;
+      --gold-light: #ffda6b;
+      --text: #fdfbf7;
+      --muted: #9a9182;
+      --pill: 999px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      color: var(--text);
+      background: radial-gradient(circle at 50% -10%, #2a2110 0, var(--bg) 55%);
+    }
+
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    .app { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 420px; }
+    .header, .brand, .currency, .label-row, .input-wrap, .custom-row, .summary-row,
+    .receipt-line, .modal-actions { display: flex; align-items: center; }
+    .header, .label-row, .summary-row, .receipt-line { justify-content: space-between; }
+    .header { padding: 6px 4px; gap: 10px; }
+    .brand { gap: 10px; min-width: 0; }
+    .star-badge {
+      width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center;
+      border-radius: 50%; font-size: 20px;
+      background: linear-gradient(135deg, #ffdf73, #e69d00);
+      box-shadow: 0 4px 16px rgba(245, 183, 39, .25);
+    }
+    h1 { margin: 0; font-size: 18px; letter-spacing: -.3px; }
+    .brand p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .currency { gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: var(--pill); background: #1c1914; }
+    .curr-btn {
+      padding: 7px 9px; border: 0; border-radius: var(--pill); background: transparent;
+      color: var(--muted); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .curr-btn.active { color: #14110a; background: linear-gradient(135deg, var(--gold-light), var(--gold)); }
+    .card {
+      padding: 16px 18px; border: 1px solid var(--border); border-radius: 26px;
+      background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+    }
+    .label-row { margin-bottom: 10px; color: var(--muted); font-size: 13px; font-weight: 500; }
+    .self-btn {
+      padding: 5px 12px; border: 0; border-radius: var(--pill); background: rgba(245, 183, 39, .14);
+      color: var(--gold-light); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .input-wrap { gap: 5px; padding: 12px 16px; border: 1px solid transparent; border-radius: 20px; background: #221e18; }
+    .input-wrap:focus-within { border-color: var(--gold); }
+    .input-prefix { color: var(--gold); font-weight: 700; }
+    .input-wrap input, .custom-row input {
+      width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 16px;
+    }
+    .input-wrap input::placeholder, .custom-row input::placeholder { color: #71695d; }
+    .error { min-height: 16px; margin: 7px 2px 0; color: #ff9a8b; font-size: 12px; }
+    .packages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .package {
+      position: relative; display: flex; flex-direction: column; gap: 5px; min-height: 75px;
+      padding: 14px 16px; border: 1.5px solid rgba(255, 255, 255, .05); border-radius: 22px;
+      background: #1f1b15; color: var(--text); text-align: left; cursor: pointer;
+    }
+    .package.selected {
+      border-color: var(--gold);
+      background: linear-gradient(145deg, rgba(245, 183, 39, .18), rgba(245, 183, 39, .05));
+      box-shadow: 0 4px 18px rgba(245, 183, 39, .15);
+    }
+    .pkg-stars { font-size: 17px; font-weight: 700; }
+    .pkg-price { color: var(--gold-light); font-size: 13px; font-weight: 600; }
+    .pkg-badge {
+      position: absolute; top: 9px; right: 10px; padding: 3px 7px; border-radius: var(--pill);
+      background: rgba(245, 183, 39, .2); color: var(--gold-light); font-size: 9px; font-weight: 700;
+    }
+    .custom-row { justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 16px; border-radius: 20px; background: #221e18; }
+    .custom-row label { color: var(--muted); font-size: 12px; }
+    .custom-row input { max-width: 110px; color: var(--gold-light); font-weight: 700; text-align: right; }
+    .summary-row { min-height: 29px; gap: 12px; font-size: 14px; }
+    .summary-row .muted { color: var(--muted); }
+    .summary-row span:last-child { overflow-wrap: anywhere; text-align: right; }
+    .summary-row.total { margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 16px; font-weight: 700; }
+    .total-val { color: var(--gold-light); font-size: 20px; }
+    .pay-btn {
+      width: 100%; padding: 16px; border: 0; border-radius: var(--pill);
+      background: linear-gradient(135deg, #ffe07d, #f5b014); color: #141008;
+      font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(245, 183, 39, .25);
+    }
+    .pay-btn:active { transform: scale(.985); }
+    .pay-btn:disabled { opacity: .48; cursor: not-allowed; box-shadow: none; }
+    .demo-note { margin: -5px 4px 0; color: var(--muted); font-size: 11px; line-height: 1.45; text-align: center; }
+    .overlay {
+      position: fixed; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center;
+      padding: 20px; background: rgba(0, 0, 0, .78); backdrop-filter: blur(8px);
+    }
+    .overlay.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 360px; padding: 24px 20px; border: 1px solid var(--border);
+      border-radius: 30px; background: #1a1712; text-align: center;
+    }
+    .check { width: 58px; height: 58px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #ffe07d, #f5b014); color: #141008; font-size: 27px; }
+    .modal h2 { margin: 0; font-size: 20px; }
+    .modal > p { margin: 8px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .receipt { display: flex; flex-direction: column; gap: 9px; margin: 16px 0; padding: 14px; border-radius: 20px; background: #231f18; font-size: 13px; }
+    .receipt-line span:first-child { color: var(--muted); }
+    .modal-actions { justify-content: center; }
+    .close-btn { width: 100%; padding: 13px; border: 0; border-radius: var(--pill); background: var(--gold); color: #141008; font-weight: 700; cursor: pointer; }
+    @media (max-width: 360px) {
+      body { padding-right: 12px; padding-left: 12px; }
+      .header { align-items: flex-start; flex-direction: column; }
+      .currency { align-self: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="star-badge" aria-hidden="true">⭐</div>
+        <div>
+          <h1>Stars Store</h1>
+          <p>Моментальное зачисление</p>
+        </div>
+      </div>
+      <div class="currency" role="group" aria-label="Валюта">
+        <button class="curr-btn active" type="button" data-curr="RUB" aria-pressed="true">RUB</button>
+        <button class="curr-btn" type="button" data-curr="TON" aria-pressed="false">TON</button>
+        <button class="curr-btn" type="button" data-curr="USDT" aria-pressed="false">USDT</button>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="recipient-label">
+      <div class="label-row">
+        <span id="recipient-label">Получатель звёзд</span>
+        <button class="self-btn" id="fillSelfBtn" type="button">Купить себе</button>
+      </div>
+      <div class="input-wrap">
+        <span class="input-prefix" aria-hidden="true">@</span>
+        <input id="usernameInput" type="text" placeholder="username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Имя пользователя Telegram">
+      </div>
+      <p class="error" id="usernameError" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-labelledby="packages-label">
+      <div class="label-row">
+        <span id="packages-label">Выберите пакет</span>
+        <span id="rateHint">Демо-цена</span>
+      </div>
+      <div class="packages" id="packagesGrid" role="group" aria-label="Пакеты звёзд"></div>
+      <div class="custom-row">
+        <label for="customStars">Своё количество (от 50):</label>
+        <input id="customStars" type="number" min="50" max="100000" step="1" inputmode="numeric" placeholder="500">
+      </div>
+      <p class="error" id="starsError" aria-live="polite"></p>
+    </section>
+
+    <section class="card" aria-label="Детали заказа">
+      <div class="summary-row"><span class="muted">Количество</span><span id="summaryStars">100 ⭐</span></div>
+      <div class="summary-row"><span class="muted">Получатель</span><span id="summaryUser">не указан</span></div>
+      <div class="summary-row total"><span>Итого</span><span class="total-val" id="summaryTotal">149 ₽</span></div>
+    </section>
+
+    <button class="pay-btn" id="payBtn" type="button" disabled>Перейти к оплате</button>
+    <p class="demo-note">Демо-режим: цены примерные, оплата и отправка звёзд не выполняются.</p>
+  </main>
+
+  <div class="overlay" id="receiptModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="check" aria-hidden="true">✓</div>
+      <h2 id="modalTitle">Предпросмотр заказа</h2>
+      <p>Это только демонстрация интерфейса. Платёж не создан, звёзды не отправлены.</p>
+      <div class="receipt">
+        <div class="receipt-line"><span>Получатель</span><strong id="receiptUser"></strong></div>
+        <div class="receipt-line"><span>Количество</span><strong id="receiptStars"></strong></div>
+        <div class="receipt-line"><span>Итого (примерно)</span><strong id="receiptTotal"></strong></div>
+      </div>
+      <div class="modal-actions"><button class="close-btn" id="closeModal" type="button">Понятно</button></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const packages = [100, 250, 500, 1000, 2500, 5000];
+      const rates = { RUB: 1.49, TON: 0.008, USDT: 0.02 };
+      const currencyNames = { RUB: '₽', TON: 'TON', USDT: 'USDT' };
+      const grid = document.getElementById('packagesGrid');
+      const usernameInput = document.getElementById('usernameInput');
+      const customInput = document.getElementById('customStars');
+      const payButton = document.getElementById('payBtn');
+      const modal = document.getElementById('receiptModal');
+      let currency = 'RUB';
+      let selectedStars = 100;
+
+      const formatPrice = (amount) => {
+        const digits = currency === 'RUB' ? 0 : 3;
+        const value = new Intl.NumberFormat('ru-RU', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: digits
+        }).format(amount);
+        return `${value} ${currencyNames[currency]}`;
+      };
+
+      const readUsername = () => usernameInput.value.trim().replace(/^@+/, '');
+
+      function validUsername() {
+        return /^[A-Za-z0-9_]{5,32}$/.test(readUsername());
+      }
+
+      function validStars() {
+        if (customInput.value === '') return selectedStars > 0;
+        const value = Number(customInput.value);
+        return Number.isInteger(value) && value >= 50 && value <= 100000;
+      }
+
+      function updateSummary() {
+        const username = readUsername();
+        document.getElementById('summaryStars').textContent = `${selectedStars.toLocaleString('ru-RU')} ⭐`;
+        document.getElementById('summaryUser').textContent = username ? `@${username}` : 'не указан';
+        document.getElementById('summaryTotal').textContent = formatPrice(selectedStars * rates[currency]);
+        payButton.disabled = !validUsername() || !validStars();
+      }
+
+      function selectPackage(stars, button) {
+        selectedStars = stars;
+        customInput.value = '';
+        grid.querySelectorAll('.package').forEach((item) => {
+          const selected = item === button;
+          item.classList.toggle('selected', selected);
+          item.setAttribute('aria-pressed', String(selected));
+        });
+        document.getElementById('starsError').textContent = '';
+        updateSummary();
+      }
+
+      packages.forEach((stars) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'package';
+        button.setAttribute('aria-pressed', 'false');
+        button.innerHTML = `<span class="pkg-stars">${stars.toLocaleString('ru-RU')} ⭐</span><span class="pkg-price"></span>`;
+        button.querySelector('.pkg-price').textContent = formatPrice(stars * rates[currency]);
+        button.addEventListener('click', () => selectPackage(stars, button));
+        grid.append(button);
+      });
+
+      function refreshPrices() {
+        grid.querySelectorAll('.package').forEach((button, index) => {
+          button.querySelector('.pkg-price').textContent = formatPrice(packages[index] * rates[currency]);
+        });
+        document.querySelectorAll('.curr-btn').forEach((button) => {
+          const active = button.dataset.curr === currency;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        document.getElementById('rateHint').textContent = 'Демо-цена';
+        updateSummary();
+      }
+
+      document.querySelectorAll('.curr-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+          currency = button.dataset.curr;
+          refreshPrices();
+        });
+      });
+
+      usernameInput.addEventListener('input', () => {
+        document.getElementById('usernameError').textContent = '';
+        updateSummary();
+      });
+
+      customInput.addEventListener('input', () => {
+        const error = document.getElementById('starsError');
+        grid.querySelectorAll('.package').forEach((button) => {
+          button.classList.remove('selected');
+          button.setAttribute('aria-pressed', 'false');
+        });
+        if (customInput.value === '') {
+          selectedStars = 100;
+          error.textContent = '';
+        } else if (validStars()) {
+          selectedStars = Number(customInput.value);
+          error.textContent = '';
+        } else {
+          selectedStars = 0;
+          error.textContent = 'Укажите целое число от 50 до 100 000.';
+        }
+        updateSummary();
+      });
+
+      document.getElementById('fillSelfBtn').addEventListener('click', () => {
+        const username = window.Telegram?.WebApp?.initDataUnsafe?.user?.username;
+        if (!username) {
+          document.getElementById('usernameError').textContent = 'В профиле Telegram не найден username. Введите его вручную.';
+          return;
+        }
+        usernameInput.value = username;
+        document.getElementById('usernameError').textContent = '';
+        updateSummary();
+      });
+
+      payButton.addEventListener('click', () => {
+        if (!validUsername() || !validStars()) return;
+        document.getElementById('receiptUser').textContent = `@${readUsername()}`;
+        document.getElementById('receiptStars').textContent = `${selectedStars.toLocaleString('ru-RU')} ⭐`;
+        document.getElementById('receiptTotal').textContent = formatPrice(selectedStars * rates[currency]);
+        modal.classList.add('open');
+        document.getElementById('closeModal').focus();
+      });
+
+      function closeModal() {
+        modal.classList.remove('open');
+        payButton.focus();
+      }
+      document.getElementById('closeModal').addEventListener('click', closeModal);
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
+
+      const webApp = window.Telegram?.WebApp;
+      if (webApp) {
+        webApp.ready();
+        webApp.expand();
+      }
+      selectPackage(100, grid.querySelector('.package'));
+    })();
+  </script>
+</body>
+</html>
